@@ -40,6 +40,12 @@ abbrev SF.delay (x : o.toType) (sf : SF i o) : SF i o :=
 def SF.arr (f : i.toType -> o.toType) : SF i o := App (const f) I
 /-- `SF.compo` is the analogous of function composition for stream functions
 the important point is that SF composition can be expressed without beeing a primitive/data constructor-/
+
+def SF.withInput (sf : SF i o) : SF i (Ty.prod i o) :=
+ liftA2 Prod.mk I sf
+
+ theorem withInputDenotation (sf : SF i o)
+
 @[simp]
 def SF.compo : SF o1 o2 -> SF i o1 -> SF i o2
   |I, sf => sf
@@ -328,3 +334,9 @@ a non-empty sequence of inputs.
 The input sequence must be given as a queue, i.e with inputs from the earliest to the latest -/
 def SF.denotationLToR (inputQueue : List i.toType) (h : inputQueue ≠ []) : SF i o -> (o.toType)
   := denotationLToRAux (inputQueue.head h) (inputQueue.tail)
+
+/-def SF.toArrMapIU : SF α β -> SF α β
+  |I => arr id
+  |KI => const id
+  |IU init update => IU init update.toArrMapIU
+  |App I x-/
