@@ -6,8 +6,7 @@ import Aesop
 mutual
   inductive Exp : Type -> Type 1 where
   |value {ty}: ty -> Exp ty
-  |Id {ty}: Exp (ty -> ty)
-  |const {ty1} (ty2 : Type): Exp (ty1 → ty2 → ty1)
+
   |app {ty1 ty2} : Exp (ty1 → ty2) -> Exp ty1 -> Exp ty2
   |runTask {ty1 ty2} : Exp ty1 -> SF ty1 (Sum ty1 ty2) -> Exp ty2
   inductive SF : Type -> Type -> Type 1 where
@@ -26,8 +25,6 @@ end
 mutual
   inductive Exp.evalsTo : Exp α -> α -> Prop
     |evals_value : Exp.evalsTo (Exp.value x) x
-    |evals_id : Exp.evalsTo Exp.Id id
-    |evals_const {ty }: Exp.evalsTo (Exp.const ty) (Function.const (ty))
     |evals_app : Exp.evalsTo f f1 -> Exp.evalsTo x x1 -> Exp.evalsTo (Exp.app f x) (f1 x1)
     |evals_runTask_inr {x y sf input} : Exp.evalsTo input x
       -> SF.evalsTo sf [x] (Sum.inr y) -> Exp.evalsTo (.runTask input sf) y
@@ -70,6 +67,37 @@ theorem SF.evalsTo_arr (f : Exp (α -> β)) x xs y  : evalsTo (arr f) (x::xs) y 
     rename_i h1
     rw[h1]
     apply Exp.evalsTo.evals_value
+-- It's a probem Exp.evalsTo_fn would need SF.evalsTo_fn and conversely
+theorem Exp.evalsTo_fn (exp : Exp α) (x1 x2 : α) :
+  exp.evalsTo x1 -> exp.evalsTo x2 -> x1=x2 := by
+    intro h1 h2
+    cases h1 with
+    |evals_value => cases h2 ; eq_refl
+    |evals_app =>
+      cases h2
+      apply congr
+      · apply evalsTo_fn
+        · assumption
+        assumption
+      apply evalsTo_fn
+      · assumption
+      assumption
+    |evals_runTask_inr y =>
+      cases h2
+      · sorry
+      sorry
+    |evals_runTask_inl =>
+      cases h2
+      · sorry
+      sorry
+
+
+
+
+
+
+
+
 
 theorem SF.evalsTo_fn (sf : SF α β) (xs : List α) (y1 y2 : β) :
   sf.evalsTo xs y1 -> sf.evalsTo xs y2 -> y1 = y2 := by
