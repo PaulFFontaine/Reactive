@@ -141,8 +141,21 @@ theorem SF.evalsTo_transition (sf : SF α β) (x1 : α) (x2 : α) (xs : List α)
           · simp only [List.dropLast_singleton]
             apply evalsTo.evals_iu_nil
             rename_i h3 f z h2 h1
-            simp at h1
-            exact sorry
+            rename_i h1
+            · simp only [List.dropLast_cons_cons, List.dropLast_singleton] at h1
+              cases h3
+              cases h1
+              rename_i f1 z1 _ _ f z _ _
+              have h : f1 z1 = f z := by
+                apply congr
+                ·apply evalsTo_fn
+                 · assumption
+                 assumption
+                apply evalsTo_fn
+                · assumption
+                assumption
+              rw[h]
+              apply Exp.evalsTo.evals_value
         |append_singleton xs x3 ih =>
             cases h2
             cases h1
@@ -161,4 +174,3 @@ theorem SF.evalsTo_transition (sf : SF α β) (x1 : α) (x2 : α) (xs : List α)
             apply transition.transition_iu
             · assumption
             assumption
-
