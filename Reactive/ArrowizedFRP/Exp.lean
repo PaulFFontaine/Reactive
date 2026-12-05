@@ -3,6 +3,7 @@ import Mathlib.Data.List.Induction
 import Mathlib.Tactic.ApplyAt
 import Aesop
 
+
 mutual
   inductive Exp : Type -> Type 1 where
   |value {ty}: ty -> Exp ty
@@ -23,7 +24,7 @@ end
 
 
 mutual
-  inductive Exp.evalsTo : Exp α -> α -> Prop
+  inductive Exp.evalsTo : Exp α -> α -> Type 2
     |evals_value : Exp.evalsTo (Exp.value x) x
     |evals_app : Exp.evalsTo f f1 -> Exp.evalsTo x x1 -> Exp.evalsTo (Exp.app f x) (f1 x1)
     |evals_runTask_inr {x y sf input} : Exp.evalsTo input x
@@ -32,7 +33,7 @@ mutual
       -> SF.evalsTo sf [x] (Sum.inl y) -> SF.transition sf x sf1
       -> Exp.evalsTo (.runTask (.value y) sf1) z -> Exp.evalsTo (.runTask input sf) z
 
-  inductive SF.evalsTo : SF α β -> List α -> β -> Prop
+  inductive SF.evalsTo : SF α β -> List α -> β -> Type 2
     |evals_arr {f f1 y xs} : Exp.evalsTo f f1 -> (x::xs).getLast (List.cons_ne_nil x xs) =
         y -> SF.evalsTo (.arr f) (x::xs) (f1 y)
     |evals_app {f f1 y y1 xs} : SF.evalsTo f xs f1 -> SF.evalsTo y xs y1
@@ -43,7 +44,7 @@ mutual
      -> SF.evalsTo (.iu init update) (x::xs).dropLast z
      -> SF.evalsTo (.iu init update) (x::xs) (f z)
 
-    inductive SF.transition : SF α β -> α -> SF α β -> Prop
+    inductive SF.transition : SF α β -> α -> SF α β -> Type 2
       |transition_arr : SF.transition (.arr f) x (.arr f)
       |transition_app {f x f1 y y1} : SF.transition f x f1 -> SF.transition y x y1
         -> SF.transition (.app f y) x (.app f1 y1)
@@ -52,13 +53,22 @@ mutual
        -> SF.transition (.iu init update) x (.iu (Exp.value init1) update1)
 end
 
+def Exp.evalsToMeasure {exp : Exp α} {val : α} : evalsTo exp val -> Nat
+  |.evals_value => 1
+  |.evals_runTask_inr h _ => evalsToMeasure h
+  |.evals_runTask_inl h1 _ _ h2 => max (evalsToMeasure h1) ((evalsToMeasure h2) + 1)
+  |@evalsTo.evals_app _ _ _ _ _ _ h1 h2 => max (evalsToMeasure h1) (evalsToMeasure h2)
+
+
+
+
 
 theorem SF.transition_arr f x (sf : SF α β) : transition (arr f) x sf -> sf=arr f := by
   intro h
   cases h
   eq_refl
 
-theorem SF.evalsTo_arr (f : Exp (α -> β)) x xs y  : evalsTo (arr f) (x::xs) y ->
+def SF.evalsTo_arr (f : Exp (α -> β)) x xs y  : evalsTo (arr f) (x::xs) y ->
   Exp.evalsTo (Exp.app f (Exp.value ((x::xs).getLast (List.cons_ne_nil x xs)))) y := by
     intro h
     cases h
@@ -68,6 +78,7 @@ theorem SF.evalsTo_arr (f : Exp (α -> β)) x xs y  : evalsTo (arr f) (x::xs) y 
     rw[h1]
     apply Exp.evalsTo.evals_value
 -- It's a probem Exp.evalsTo_fn would need SF.evalsTo_fn and conversely
+mutual
 theorem Exp.evalsTo_fn (exp : Exp α) (x1 x2 : α) :
   exp.evalsTo x1 -> exp.evalsTo x2 -> x1=x2 := by
     intro h1 h2
@@ -76,19 +87,109 @@ theorem Exp.evalsTo_fn (exp : Exp α) (x1 x2 : α) :
     |evals_app =>
       cases h2
       apply congr
-      · apply evalsTo_fn
+      · apply Exp.evalsTo_fn
         · assumption
         assumption
-      apply evalsTo_fn
+      apply Exp.evalsTo_fn
       · assumption
       assumption
-    |evals_runTask_inr y =>
+    |evals_runTask_inr =>
       cases h2
-      · sorry
-      sorry
+      · rename Type => β
+        rename_i input1 _ _ _ _ input2 _ _
+        have h : input1 = input2 := by
+          apply Exp.evalsTo_fn
+          ·assumption
+          assumption
+        rename_i h1
+        rw[<-h] at h1
+        have h2 : @Sum.inr β α x1 = Sum.inr x2 := by
+          apply SF.evalsTo_fn
+          ·assumption
+          assumption
+        injection h2
+      rename_i β x input h5 sf h4 x3 y1 sf1 h3 h2 h1 h
+      have h6 : x3 = x := by
+        apply Exp.evalsTo_fn
+        ·assumption
+        assumption
+      rw[h6] at h2
+      have h7 : @Sum.inr β α x1 = Sum.inl y1 := by
+        apply SF.evalsTo_fn
+        ·assumption
+        assumption
+      contradiction
     |evals_runTask_inl =>
+      rename_i β x y input h5 sf sf1 h4 h3 h
       cases h2
-      · sorry
+      ·rename_i x3 _ _
+       have h6 : x3 = x := by
+        apply Exp.evalsTo_fn
+        ·assumption
+        assumption
+       rename_i h7
+       rw[h6] at h7
+       have h8 : @Sum.inl β α y = Sum.inr x2 := by
+          apply SF.evalsTo_fn
+          ·assumption
+          assumption
+       contradiction
+      rename_i x3 y1 sf2 h1 h2 h6 h7
+      have h8 := Exp.evalsTo_fn input x3 x
+      rw[h8] at h2
+      rw[h8] at h6
+      have h9 := SF.transition_fn sf x sf1 sf2
+      rw[h9] at h
+      have h10 := SF.evalsTo_fn sf [x] (Sum.inl y1) (Sum.inl y) h2 h4
+      have h11 : y1=y := by injection h10
+      rw[h11] at h7
+      apply Exp.evalsTo_fn
+      assumption
+      assumption
+      assumption
+      assumption
+      assumption
+      assumption
+      assumption
+      assumption
+      /-cases h
+      cases h7
+      rename_i x5 h15 h14 x4 h13 h12
+      have h16 : x5 = x4 := by
+        apply Exp.evalsTo_fn
+        assumption
+        assumption
+      rw[h16] at h14
+      have h17 : @Sum.inr β α x1 = Sum.inr x2 := by
+        apply SF.evalsTo_fn
+        assumption
+        assumption
+      injection h17
+      rename_i x6 h17 h16 x4 x5 sf3 h15 h14 h13 h12
+      have h18 : x6 = x4 := by
+        apply Exp.evalsTo_fn
+        assumption
+        assumption
+      rw[h18] at h16
+      have h19 : Sum.inr x1 = Sum.inl x5 := by
+        apply SF.evalsTo_fn
+        assumption
+        assumption
+      contradiction-/
+
+
+    termination_by p1 p2 => (sizeOf exp, 0,Exp.evalsToMeasure p1) decreasing_by
+      ·grind only [= Exp.app.sizeOf_spec, = Prod.lex_def]
+      ·grind only [= Exp.app.sizeOf_spec, = Prod.lex_def]
+      ·grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      ·grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      ·grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      ·grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      ·grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      grind only [= Exp.runTask.sizeOf_spec, = Prod.lex_def]
+      aesop
       sorry
 
 
@@ -97,6 +198,15 @@ theorem Exp.evalsTo_fn (exp : Exp α) (x1 x2 : α) :
 
 
 
+
+
+
+
+
+
+
+theorem SF.transition_fn (sf : SF α β) (x : α) (sf1 sf2 : SF α β) :
+  sf.transition x sf1 -> sf.transition x sf2 -> sf1 = sf2 := sorry
 
 
 theorem SF.evalsTo_fn (sf : SF α β) (xs : List α) (y1 y2 : β) :
@@ -107,33 +217,39 @@ theorem SF.evalsTo_fn (sf : SF α β) (xs : List α) (y1 y2 : β) :
       cases h2
       rename_i h2
       apply congr
-      · sorry
-      sorry
+      · apply Exp.evalsTo_fn
+        ·assumption
+        assumption
+      rw[<-h2,<-h3]
     · cases h2
       apply congr
-      · apply evalsTo_fn
+      · apply SF.evalsTo_fn
         · assumption
         assumption
-      apply evalsTo_fn
+      apply SF.evalsTo_fn
       · assumption
       assumption
     · cases h2
-      sorry
+      apply Exp.evalsTo_fn
+      ·assumption
+      assumption
     cases h2
     rename_i x xs f1 z1 init update h4 h2 f z h3 h1
     apply congr
-    · exact evalsTo_fn update (x :: xs) f1 f h4 h3
-    apply evalsTo_fn
+    · exact SF.evalsTo_fn update (x :: xs) f1 f h4 h3
+    apply SF.evalsTo_fn
     · assumption
     assumption
-    termination_by sizeOf sf + xs.length decreasing_by
-      · grind only [= Prod.mk.sizeOf_spec, = app.sizeOf_spec]
-      · grind only [= Prod.mk.sizeOf_spec, = app.sizeOf_spec]
-      · grind only [= Prod.mk.sizeOf_spec, = iu.sizeOf_spec]
-      grind only [= List.length_cons, = List.length_dropLast, #7526]
-
+termination_by p1 p2 => (sizeOf sf, xs.length,sizeOf p2) decreasing_by
+  ·grind only [= SF.arr.sizeOf_spec, = Prod.lex_def]
+  ·grind only [= SF.app.sizeOf_spec, = Prod.lex_def]
+  ·grind only [= SF.app.sizeOf_spec, = Prod.lex_def]
+  ·grind only [= SF.iu.sizeOf_spec, = Prod.lex_def]
+  ·grind only [= SF.iu.sizeOf_spec, = Prod.lex_def]
+  grind only [= List.length_cons, = Prod.lex_def, = List.length_dropLast, #c8c7]
+end
 set_option maxRecDepth 10000
-theorem SF.evalsTo_transition (sf : SF α β) (x1 : α) (x2 : α) (xs : List α) (y : β) (sf1 : SF α β) :
+def SF.evalsTo_transition (sf : SF α β) (x1 : α) (x2 : α) (xs : List α) (y : β) (sf1 : SF α β) :
   evalsTo sf (x1::x2::xs) y -> transition sf x1 sf1 -> evalsTo sf1 (x2::xs) y := by
     intro h1 h2
     cases sf with
