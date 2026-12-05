@@ -152,30 +152,6 @@ theorem Exp.evalsTo_fn (exp : Exp α) (x1 x2 : α) :
       assumption
       assumption
       assumption
-      /-cases h
-      cases h7
-      rename_i x5 h15 h14 x4 h13 h12
-      have h16 : x5 = x4 := by
-        apply Exp.evalsTo_fn
-        assumption
-        assumption
-      rw[h16] at h14
-      have h17 : @Sum.inr β α x1 = Sum.inr x2 := by
-        apply SF.evalsTo_fn
-        assumption
-        assumption
-      injection h17
-      rename_i x6 h17 h16 x4 x5 sf3 h15 h14 h13 h12
-      have h18 : x6 = x4 := by
-        apply Exp.evalsTo_fn
-        assumption
-        assumption
-      rw[h18] at h16
-      have h19 : Sum.inr x1 = Sum.inl x5 := by
-        apply SF.evalsTo_fn
-        assumption
-        assumption
-      contradiction-/
 
 
     termination_by p1 p2 => (sizeOf exp, 0,Exp.evalsToMeasure p1) decreasing_by
