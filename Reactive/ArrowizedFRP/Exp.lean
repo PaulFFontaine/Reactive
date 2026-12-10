@@ -3,7 +3,7 @@ import Mathlib.Data.List.Induction
 import Mathlib.Tactic.ApplyAt
 import Aesop
 
-/-! A module that deal with both `Exp`sthat represents expression that may have
+/-! A module that deals with both `Exp`sthat represents expression that may have
 a non time-varying value. An `Exp α` may be evaluated to a unique value of type `α`.
  And `SF`sthat represents Stream Functions (or state-machines)
 that take an input, prints an output value and transitions to a new `SF`.
